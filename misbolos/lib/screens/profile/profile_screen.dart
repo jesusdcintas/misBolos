@@ -147,7 +147,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             const SizedBox(height: 12),
                             _buildAccountSecurityCard(),
                             const SizedBox(height: 12),
-                            _BillingFormCard(
+                            BillingFormCard(
                               settings: settings,
                               onSaved: _saveBilling,
                               tituloKey: _claveTourDatosFiscales,
@@ -476,7 +476,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Future<void> _saveBilling(_BillingFormData data) async {
+  Future<void> _saveBilling(BillingFormData data) async {
     final current = await ref.read(settingsProvider.future);
     final settings = current.copyWith(
       logoPath: data.logoPath,
@@ -484,6 +484,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       emisorNIF: data.nif,
       emisorDireccion: data.direccion,
       emisorCiudad: data.ciudad,
+      emisorProvincia: data.provincia,
+      emisorCodigoPostal: data.codigoPostal,
       emisorEmail: data.email,
       emisorTelefono: data.telefono,
       iban: data.iban,
@@ -2197,7 +2199,8 @@ class _GoogleSection extends ConsumerWidget {
 
 // ── Logo Selector ──
 
-class _BillingFormData {
+@visibleForTesting
+class BillingFormData {
   final String logoPath;
   final String nombre;
   final String nif;
@@ -2205,9 +2208,11 @@ class _BillingFormData {
   final String telefono;
   final String direccion;
   final String ciudad;
+  final String provincia;
+  final String codigoPostal;
   final String iban;
 
-  const _BillingFormData({
+  const BillingFormData({
     required this.logoPath,
     required this.nombre,
     required this.nif,
@@ -2215,13 +2220,16 @@ class _BillingFormData {
     required this.telefono,
     required this.direccion,
     required this.ciudad,
+    required this.provincia,
+    required this.codigoPostal,
     required this.iban,
   });
 }
 
-class _BillingFormCard extends StatefulWidget {
+@visibleForTesting
+class BillingFormCard extends StatefulWidget {
   final AppSettings settings;
-  final Future<void> Function(_BillingFormData data) onSaved;
+  final Future<void> Function(BillingFormData data) onSaved;
 
   /// La clave que señala el título del panel para el tour. Va pegada al
   /// texto «Datos de facturación» y no al Card entero: con un objetivo
@@ -2229,23 +2237,26 @@ class _BillingFormCard extends StatefulWidget {
   /// queda fuera del foco.
   final Key? tituloKey;
 
-  const _BillingFormCard({
+  const BillingFormCard({
+    super.key,
     required this.settings,
     required this.onSaved,
     this.tituloKey,
   });
 
   @override
-  State<_BillingFormCard> createState() => _BillingFormCardState();
+  State<BillingFormCard> createState() => _BillingFormCardState();
 }
 
-class _BillingFormCardState extends State<_BillingFormCard> {
+class _BillingFormCardState extends State<BillingFormCard> {
   late final TextEditingController _nombreController;
   late final TextEditingController _nifController;
   late final TextEditingController _emailController;
   late final TextEditingController _telefonoController;
   late final TextEditingController _direccionController;
   late final TextEditingController _ciudadController;
+  late final TextEditingController _codigoPostalController;
+  late final TextEditingController _provinciaController;
   late final TextEditingController _ibanController;
 
   late final FocusNode _nombreFocus;
@@ -2254,6 +2265,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
   late final FocusNode _telefonoFocus;
   late final FocusNode _direccionFocus;
   late final FocusNode _ciudadFocus;
+  late final FocusNode _codigoPostalFocus;
+  late final FocusNode _provinciaFocus;
   late final FocusNode _ibanFocus;
 
   late String _logoPath;
@@ -2278,6 +2291,12 @@ class _BillingFormCardState extends State<_BillingFormCard> {
     _ciudadController = TextEditingController(
       text: widget.settings.emisorCiudad,
     );
+    _codigoPostalController = TextEditingController(
+      text: widget.settings.emisorCodigoPostal,
+    );
+    _provinciaController = TextEditingController(
+      text: widget.settings.emisorProvincia,
+    );
     _ibanController = TextEditingController(text: widget.settings.iban);
     for (final controller in [
       _nombreController,
@@ -2286,6 +2305,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
       _telefonoController,
       _direccionController,
       _ciudadController,
+      _codigoPostalController,
+      _provinciaController,
       _ibanController,
     ]) {
       controller.addListener(_markDirty);
@@ -2297,13 +2318,15 @@ class _BillingFormCardState extends State<_BillingFormCard> {
     _telefonoFocus = FocusNode();
     _direccionFocus = FocusNode();
     _ciudadFocus = FocusNode();
+    _codigoPostalFocus = FocusNode();
+    _provinciaFocus = FocusNode();
     _ibanFocus = FocusNode();
 
     _logoPath = widget.settings.logoPath;
   }
 
   @override
-  void didUpdateWidget(covariant _BillingFormCard oldWidget) {
+  void didUpdateWidget(covariant BillingFormCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncIfExternalChanged(widget.settings);
   }
@@ -2317,6 +2340,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
       _telefonoController,
       _direccionController,
       _ciudadController,
+      _codigoPostalController,
+      _provinciaController,
       _ibanController,
     ]) {
       controller.removeListener(_markDirty);
@@ -2327,6 +2352,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
     _telefonoController.dispose();
     _direccionController.dispose();
     _ciudadController.dispose();
+    _codigoPostalController.dispose();
+    _provinciaController.dispose();
     _ibanController.dispose();
 
     _nombreFocus.dispose();
@@ -2335,6 +2362,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
     _telefonoFocus.dispose();
     _direccionFocus.dispose();
     _ciudadFocus.dispose();
+    _codigoPostalFocus.dispose();
+    _provinciaFocus.dispose();
     _ibanFocus.dispose();
     super.dispose();
   }
@@ -2440,6 +2469,27 @@ class _BillingFormCardState extends State<_BillingFormCard> {
                       _fieldBox(
                         width: double.infinity,
                         child: FiscalTextField(
+                          key: const ValueKey('fiscal_postal_code'),
+                          controller: _codigoPostalController,
+                          focusNode: _codigoPostalFocus,
+                          labelText: AppStrings.codigoPostal,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ),
+                      _fieldBox(
+                        width: double.infinity,
+                        child: FiscalTextField(
+                          key: const ValueKey('fiscal_province'),
+                          controller: _provinciaController,
+                          focusNode: _provinciaFocus,
+                          labelText: 'Provincia',
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ),
+                      _fieldBox(
+                        width: double.infinity,
+                        child: FiscalTextField(
                           key: const ValueKey('fiscal_iban'),
                           controller: _ibanController,
                           focusNode: _ibanFocus,
@@ -2537,6 +2587,33 @@ class _BillingFormCardState extends State<_BillingFormCard> {
                         Expanded(
                           flex: 2,
                           child: FiscalTextField(
+                            key: const ValueKey('fiscal_postal_code'),
+                            controller: _codigoPostalController,
+                            focusNode: _codigoPostalFocus,
+                            labelText: AppStrings.codigoPostal,
+                            keyboardType: TextInputType.number,
+                            textInputAction: TextInputAction.next,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: FiscalTextField(
+                            key: const ValueKey('fiscal_province'),
+                            controller: _provinciaController,
+                            focusNode: _provinciaFocus,
+                            labelText: 'Provincia',
+                            textInputAction: TextInputAction.next,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: FiscalTextField(
                             key: const ValueKey('fiscal_iban'),
                             controller: _ibanController,
                             focusNode: _ibanFocus,
@@ -2597,6 +2674,16 @@ class _BillingFormCardState extends State<_BillingFormCard> {
         nextS.emisorDireccion,
       );
       _syncController(_ciudadController, _ciudadFocus, nextS.emisorCiudad);
+      _syncController(
+        _codigoPostalController,
+        _codigoPostalFocus,
+        nextS.emisorCodigoPostal,
+      );
+      _syncController(
+        _provinciaController,
+        _provinciaFocus,
+        nextS.emisorProvincia,
+      );
       _syncController(_ibanController, _ibanFocus, nextS.iban);
     } finally {
       _syncingControllers = false;
@@ -2637,7 +2724,7 @@ class _BillingFormCardState extends State<_BillingFormCard> {
     setState(() => _saving = true);
     try {
       await widget.onSaved(
-        _BillingFormData(
+        BillingFormData(
           logoPath: _logoPath,
           nombre: _nombreController.text.trim(),
           nif: _nifController.text.trim(),
@@ -2645,6 +2732,8 @@ class _BillingFormCardState extends State<_BillingFormCard> {
           telefono: _telefonoController.text.trim(),
           direccion: _direccionController.text.trim(),
           ciudad: _ciudadController.text.trim(),
+          provincia: _provinciaController.text.trim(),
+          codigoPostal: _codigoPostalController.text.trim(),
           iban: _ibanController.text.trim(),
         ),
       );
