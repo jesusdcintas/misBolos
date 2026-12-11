@@ -138,12 +138,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             const SizedBox(height: 12),
                             _buildAccountSecurityCard(),
                             const SizedBox(height: 12),
-                            KeyedSubtree(
-                              key: _claveTourDatosFiscales,
-                              child: _BillingFormCard(
-                                settings: settings,
-                                onSaved: _saveBilling,
-                              ),
+                            _BillingFormCard(
+                              settings: settings,
+                              onSaved: _saveBilling,
+                              tituloKey: _claveTourDatosFiscales,
                             ),
                             const SizedBox(height: 32),
                           ],
@@ -2200,7 +2198,17 @@ class _BillingFormCard extends StatefulWidget {
   final AppSettings settings;
   final Future<void> Function(_BillingFormData data) onSaved;
 
-  const _BillingFormCard({required this.settings, required this.onSaved});
+  /// La clave que señala el título del panel para el tour. Va pegada al
+  /// texto «Datos de facturación» y no al Card entero: con un objetivo
+  /// pequeño, el bocadillo del tour cabe arriba y el botón de guardar
+  /// queda fuera del foco.
+  final Key? tituloKey;
+
+  const _BillingFormCard({
+    required this.settings,
+    required this.onSaved,
+    this.tituloKey,
+  });
 
   @override
   State<_BillingFormCard> createState() => _BillingFormCardState();
@@ -2321,6 +2329,7 @@ class _BillingFormCardState extends State<_BillingFormCard> {
           children: [
             Text(
               'Datos de facturación',
+              key: widget.tituloKey,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),

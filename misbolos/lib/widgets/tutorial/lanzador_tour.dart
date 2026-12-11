@@ -131,6 +131,10 @@ Future<bool> mostrarTour(
     // Sin esto, un objetivo fuera de pantalla dejaba la app bloqueada.
     hideSkip: false,
     textSkip: 'Saltar',
+    // Arriba y a la derecha, no por defecto (bottomRight). En pantallas con
+    // un botón principal abajo (Guardar datos fiscales, FilledButton de un
+    // formulario) el Saltar del paquete quedaba escondido detrás.
+    alignSkip: Alignment.topRight,
     onClickOverlay: (_) => terminar(),
     // Antes de cada paso, traer el elemento a la vista: en Perfil y en
     // Ajustes muchos quedan por debajo del pliegue.
