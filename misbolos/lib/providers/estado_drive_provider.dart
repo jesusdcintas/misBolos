@@ -8,9 +8,31 @@ import 'settings_provider.dart';
 /// Cómo está Drive ahora mismo: carpetas creadas y primera sincronización.
 final estadoDriveProvider = FutureProvider<EstadoDrive>((ref) async {
   final settings = await ref.watch(settingsProvider.future);
-  final rootId = settings.driveRootFolderId?.trim();
+  var rootId = settings.driveRootFolderId?.trim();
+  final conSesionGoogle = ref.watch(googleAuthProvider).isSignedIn;
 
   var carpetasCreadas = await EstadoDriveStore.carpetasCreadas(rootId);
+
+  // En un dispositivo donde todavía no se ha elegido carpeta de trabajo pero
+  // la cuenta Google ya tiene una MisBolos (creada en otro dispositivo), el
+  // merge de nube no baja el id a local, así que el fallback de abajo nunca
+  // consultaría Drive. Antes de darlo por pendiente, se intenta adoptar la
+  // raíz existente. Es una búsqueda de solo lectura: no crea nada.
+  if (!carpetasCreadas && (rootId == null || rootId.isEmpty) && conSesionGoogle) {
+    try {
+      final adoptada = await GoogleDriveService.instance.adoptarRaizExistente();
+      if (adoptada != null) {
+        rootId = adoptada.id;
+        carpetasCreadas = true;
+        await EstadoDriveStore.marcarCarpetasCreadas(rootId);
+        // Los ajustes han cambiado al guardar la raíz adoptada: avísale al
+        // resto para que nadie se quede con el id vacío de antes.
+        ref.invalidate(settingsProvider);
+      }
+    } catch (_) {
+      // Sin red o sin permisos no se puede confirmar: queda como estaba.
+    }
+  }
 
   // Las carpetas pueden haberse creado en otro dispositivo: aquí no consta la
   // marca local, pero si la carpeta raíz guardada sigue viva en Drive (y no en
@@ -18,7 +40,7 @@ final estadoDriveProvider = FutureProvider<EstadoDrive>((ref) async {
   // a preguntarlo a Drive.
   if (!carpetasCreadas &&
       (rootId?.isNotEmpty ?? false) &&
-      ref.watch(googleAuthProvider).isSignedIn) {
+      conSesionGoogle) {
     try {
       final revision = await GoogleDriveService.instance.revisarRaiz();
       if (revision.sePuedeUsar) {
