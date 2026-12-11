@@ -41,6 +41,7 @@ import 'screens/invoices/invoice_preview_screen.dart';
 import 'screens/invoices/invoice_form_screen.dart';
 import 'screens/stats/stats_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/settings/import_screen.dart';
 import 'screens/settings/broken_attachments_screen.dart';
 import 'screens/dashboard/financial_summary_screen.dart';
 import 'screens/profile/profile_screen.dart';
@@ -270,6 +271,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/stats',
         pageBuilder: (context, state) =>
             _paginaPlataforma(context, const StatsScreen(), state),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/import',
+        pageBuilder: (context, state) =>
+            _paginaPlataforma(context, const ImportScreen(), state),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

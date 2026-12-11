@@ -21,7 +21,6 @@ import '../../providers/invoice_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/supabase_service.dart';
 import '../settings/duplicate_clients_screen.dart';
-import '../settings/import_screen.dart';
 import '../../core/services/hapticos.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -707,9 +706,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
             title: const Text('Importar Excel o CSV'),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ImportScreen())),
+            onTap: () => context.push('/import'),
           ),
           ListTile(
             leading: const Icon(Icons.download_outlined),
