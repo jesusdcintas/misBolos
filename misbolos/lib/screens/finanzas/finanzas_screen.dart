@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme_colors.dart';
 import '../../providers/invoice_provider.dart';
+import '../../providers/tutorial_provider.dart';
 import '../invoices/invoices_list_screen.dart';
 import 'gastos_inversiones_screen.dart';
 import '../clients/clients_list_screen.dart';
@@ -42,6 +44,12 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen>
   /// mandan, pero un cambio de parámetro siempre se respeta.
   String? _ultimoTabAplicado;
 
+  /// Si la pestaña inicial ya se decidió a partir de lo que la guía había
+  /// encargado. Sin este freno, cuando la guía pide Gastos y el usuario entra
+  /// en Clientes, al volver a /finanzas el encargo todavía viva le llevaría
+  /// otra vez a Gastos aunque él prefiriera lo que acaba de elegir.
+  bool _pestanaInicialDecidida = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,32 +57,90 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen>
     // funcionan siempre. (Con DefaultTabController, el controlador quedaba por
     // debajo y este State no llegaba a verlo.)
     _tabController = TabController(length: 3, vsync: this);
+
+    // La pestaña inicial se decide en initState, antes del primer build: así
+    // el primer frame ya pinta la correcta. Por fiabilidad se usan DOS
+    // fuentes y la primera que resuelva manda:
+    //
+    //   1) El tour pendiente que la guía deja apuntado en `tutorialProvider`
+    //      justo antes de navegar. Esto no depende de la URI ni de que se
+    //      dispare didChangeDependencies: con un read basta.
+    //
+    //   2) El parámetro `?tab=...` de la URI, como respaldo para enlaces
+    //      profundos u otras entradas sin tour encargado.
+    final destinoPorTour = _pestanaPorTourPendiente();
+    if (destinoPorTour != null) {
+      _aplicarPestanaInicial(destinoPorTour, origen: 'tour_pendiente');
+      _tabController.addListener(_onTabChanged);
+      return;
+    }
     _tabController.addListener(_onTabChanged);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // La guía manda a Gastos con ?tab=gastos; la barra de abajo entra sin
-    // parámetro y en ese caso no se toca la pestaña (la última elegida por el
-    // usuario se conserva).
-    final tab = GoRouterState.of(context).uri.queryParameters['tab'];
+    final uri = GoRouterState.of(context).uri;
+    final tab = uri.queryParameters['tab'];
+    _logPestana('didChangeDependencies', uri: uri, tab: tab);
     if (tab == null) return;
     if (tab == _ultimoTabAplicado) return;
     _ultimoTabAplicado = tab;
     final inicial = pestanaFinanzasPorNombre(tab).index;
-    // Mover la pestaña sin disparar el oyente.
+    _aplicarPestanaInicial(inicial, origen: 'uri_tab=$tab');
+  }
+
+  int? _pestanaPorTourPendiente() {
+    final datos = ref.read(tutorialProvider).valueOrNull;
+    final pendiente = datos?.tourPendiente;
+    if (pendiente == null) return null;
+    if (!(datos?.encargoVigente(pendiente) ?? false)) return null;
+    return switch (pendiente) {
+      Tour.gastos => PestanaFinanzas.gastos.index,
+      Tour.facturas => PestanaFinanzas.facturas.index,
+      _ => null,
+    };
+  }
+
+  void _aplicarPestanaInicial(int inicial, {required String origen}) {
+    _pestanaInicialDecidida = true;
+    _logPestana('aplicar', origen: origen, pestanaCalculada: inicial);
     if (_tabController.index != inicial) {
       _tabController.removeListener(_onTabChanged);
       _tabController.index = inicial;
       _tabController.addListener(_onTabChanged);
     }
-    // Deja el provider en la pestaña de arranque para que el tour de Gastos,
-    // que espera a verse su pestaña, sepa desde el primer momento cuál es.
-    // En post-frame para no tocarlo en mitad de la fase de dependencias.
+    // Riverpod se queja si se modifica un provider en mitad de initState o
+    // didChangeDependencies, así que se difiere al post-frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(finanzasTabProvider.notifier).state = inicial;
+      if (!mounted) return;
+      ref.read(finanzasTabProvider.notifier).state = inicial;
+      _logPestana(
+        'aplicado',
+        pestanaCalculada: inicial,
+        pestanaControlador: _tabController.index,
+      );
     });
+  }
+
+  void _logPestana(
+    String fase, {
+    Uri? uri,
+    String? tab,
+    String? origen,
+    int? pestanaCalculada,
+    int? pestanaControlador,
+  }) {
+    if (!kDebugMode) return;
+    debugPrint(
+      '[Finanzas] fase=$fase'
+      '${uri == null ? '' : ' uri=$uri'}'
+      '${tab == null ? '' : ' tab=$tab'}'
+      '${origen == null ? '' : ' origen=$origen'}'
+      '${pestanaCalculada == null ? '' : ' calc=$pestanaCalculada'}'
+      '${pestanaControlador == null ? '' : ' controller=$pestanaControlador'}'
+      ' decidida=$_pestanaInicialDecidida',
+    );
   }
 
   void _onTabChanged() {
