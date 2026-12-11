@@ -51,7 +51,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _securityBiometricEnabled = false;
   bool _verifactuEnabled = false;
   int _lockDelaySeconds = 5;
+  final _invoiceFooterController = TextEditingController();
   bool _loaded = false;
+
+  @override
+  void dispose() {
+    _invoiceFooterController.dispose();
+    super.dispose();
+  }
 
   void _loadSettings(AppSettings s) {
     if (_loaded) return;
@@ -72,6 +79,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _securityBiometricEnabled = s.securityBiometricEnabled;
     _verifactuEnabled = s.verifactuEnabled;
     _lockDelaySeconds = _normalizeLockDelay(s.securityLockDelaySeconds);
+    _invoiceFooterController.text = s.invoiceFooter ?? '';
   }
 
   @override
@@ -679,6 +687,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           _buildThemePreview(),
+          const SizedBox(height: 16),
+          Text(
+            'Pie de factura',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Si escribes aquí, se añade centrado y en cursiva al final de '
+            'todas las facturas. Si lo dejas vacío, no se imprime nada.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _invoiceFooterController,
+            minLines: 2,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              hintText:
+                  'Ej.: Factura acogida al régimen especial del criterio de caja.',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -849,11 +879,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _saveComplex() async {
     final current = await ref.read(settingsProvider.future);
+    final footer = _invoiceFooterController.text.trim();
     final settings = current.copyWith(
       ivaDefault: _ivaDefault,
       irpfDefault: _irpfDefault,
       logoSize: _logoSize,
       pdfTheme: _pdfTheme,
+      invoiceFooter: footer.isEmpty ? null : footer,
+      clearInvoiceFooter: footer.isEmpty,
     );
     await ref.read(settingsProvider.notifier).save(settings);
     if (SupabaseService.instance.isAuthenticated) {
