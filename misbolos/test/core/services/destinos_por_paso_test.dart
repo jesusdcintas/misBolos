@@ -24,9 +24,10 @@ const _esperadoBase = <PasoGuia, _EsperadoPaso>{
   PasoGuia.numeracion: (ruta: '/settings', tour: Tour.ajustes),
   PasoGuia.cliente: (ruta: '/client/new', tour: Tour.nuevoCliente),
   PasoGuia.bolo: (ruta: '/gig/new', tour: Tour.nuevoBolo),
-  // El paso del gasto va a la pestaña de Gastos de Finanzas, no al formulario
-  // suelto: así el tour corto puede señalar el botón de añadir de la lista.
-  PasoGuia.gasto: (ruta: '/finanzas?tab=gastos', tour: Tour.gastos),
+  // El paso del gasto abre directamente el formulario de nuevo gasto; así el
+  // tour corto puede señalar el botón para subir el PDF sin depender de que la
+  // pestaña de Gastos quede visible.
+  PasoGuia.gasto: (ruta: '/expense/new', tour: Tour.nuevoGasto),
 };
 
 void main() {

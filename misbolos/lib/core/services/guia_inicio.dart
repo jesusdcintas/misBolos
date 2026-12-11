@@ -19,6 +19,7 @@ enum Tour {
   perfilDatosFacturacion,
   ajustes,
   nuevoCliente,
+  nuevoGasto,
   boloAFacturar,
   facturaCompartir,
   facturaEmitir,
@@ -286,8 +287,10 @@ DestinoPaso destinoDelPaso(
       };
       return DestinoPaso('/invoice/$facturaRecienteId', tour);
     case PasoGuia.gasto:
-      // A la pestaña de Gastos de Finanzas, no al formulario: el tour señala
-      // el botón de añadir de esa lista, que es lo que el usuario busca.
-      return const DestinoPaso('/finanzas?tab=gastos', Tour.gastos);
+      // Directo al formulario de gasto, no a la pestaña de Gastos. El tour
+      // señala el botón de subir PDF, que es lo que distingue este flujo del
+      // resto. Entrar por la pestaña obligaba a elegir pestaña bien y
+      // dependía de un parámetro de URI que, en el real, no siempre llegaba.
+      return const DestinoPaso('/expense/new', Tour.nuevoGasto);
   }
 }

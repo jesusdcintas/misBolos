@@ -275,13 +275,13 @@ void main() {
       expect(destino.aviso, contains('Ábrela desde la lista'));
     });
 
-    test('el gasto lleva a la pestaña de Gastos con su tour', () {
+    test('el gasto abre el formulario de nuevo gasto con su tour', () {
       final destino = destinoDelPaso(PasoGuia.gasto);
 
-      // A la pestaña de Gastos de Finanzas, no al formulario suelto: así el
-      // tour tiene montado el botón de añadir al que señalar.
-      expect(destino.ruta, '/finanzas?tab=gastos');
-      expect(destino.tour, Tour.gastos);
+      // Directo al formulario: así el tour puede señalar el botón para subir
+      // el PDF, sin depender de que la pestaña de Gastos quede visible.
+      expect(destino.ruta, '/expense/new');
+      expect(destino.tour, Tour.nuevoGasto);
     });
 
     test('cada paso tiene título y explicación', () {

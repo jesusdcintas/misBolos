@@ -168,6 +168,20 @@ List<PasoTour> pasosDeFacturas({
     ),
 ];
 
+/// Los pasos del tour del formulario de un gasto nuevo.
+///
+/// Se lanza cuando la guía manda al usuario desde el paso «Añade un gasto o
+/// una inversión»: solo tiene un punto, el botón de subir el PDF, que es lo
+/// que diferencia este flujo del resto de formularios.
+List<PasoTour> pasosDeNuevoGasto({required GlobalKey subirPdf}) => [
+  PasoTour(
+    clave: subirPdf,
+    texto:
+        'Sube el PDF del gasto o la compra. La app intenta leer la fecha, el '
+        'total y el proveedor: revísalos antes de guardar.',
+  ),
+];
+
 /// Los pasos del tour de Gastos e Inversiones.
 ///
 /// [gasto] es opcional: solo hay paso si hay alguno en la lista.
