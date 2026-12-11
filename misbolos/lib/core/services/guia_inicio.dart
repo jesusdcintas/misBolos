@@ -10,7 +10,13 @@ enum Tour {
   nuevoBolo,
   facturas,
   gastos,
+  /// El tour completo de Perfil: lo lanza el botón de ayuda («?»). Cuando lo
+  /// pide la guía, cada paso tiene su propio tour corto más abajo.
   perfil,
+  perfilGoogle,
+  perfilCarpetas,
+  perfilSincronizacion,
+  perfilDatosFacturacion,
   ajustes,
   nuevoCliente,
   boloAFacturar,
@@ -237,10 +243,13 @@ DestinoPaso destinoDelPaso(
 }) {
   switch (paso) {
     case PasoGuia.google:
+      return const DestinoPaso('/profile', Tour.perfilGoogle);
     case PasoGuia.carpetas:
+      return const DestinoPaso('/profile', Tour.perfilCarpetas);
     case PasoGuia.sincronizacion:
+      return const DestinoPaso('/profile', Tour.perfilSincronizacion);
     case PasoGuia.datosFacturacion:
-      return const DestinoPaso('/profile', Tour.perfil);
+      return const DestinoPaso('/profile', Tour.perfilDatosFacturacion);
     case PasoGuia.numeracion:
       return const DestinoPaso('/settings', Tour.ajustes);
     case PasoGuia.cliente:

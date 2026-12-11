@@ -216,10 +216,24 @@ void main() {
   });
 
   group('a dónde lleva «Hacerlo ahora»', () {
-    test('los primeros pasos van a Perfil y a Ajustes', () {
+    test('los primeros pasos van a Perfil y a Ajustes, cada uno con su tour '
+        'corto', () {
+      // Los cuatro pasos de Perfil terminan en la misma pantalla pero cada
+      // uno pide un tour distinto, para señalar su propio elemento.
       expect(destinoDelPaso(PasoGuia.google).ruta, '/profile');
+      expect(destinoDelPaso(PasoGuia.google).tour, Tour.perfilGoogle);
       expect(destinoDelPaso(PasoGuia.carpetas).ruta, '/profile');
-      expect(destinoDelPaso(PasoGuia.datosFacturacion).tour, Tour.perfil);
+      expect(destinoDelPaso(PasoGuia.carpetas).tour, Tour.perfilCarpetas);
+      expect(destinoDelPaso(PasoGuia.sincronizacion).ruta, '/profile');
+      expect(
+        destinoDelPaso(PasoGuia.sincronizacion).tour,
+        Tour.perfilSincronizacion,
+      );
+      expect(destinoDelPaso(PasoGuia.datosFacturacion).ruta, '/profile');
+      expect(
+        destinoDelPaso(PasoGuia.datosFacturacion).tour,
+        Tour.perfilDatosFacturacion,
+      );
       expect(destinoDelPaso(PasoGuia.numeracion).ruta, '/settings');
     });
 

@@ -35,9 +35,13 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // Claves del tour por instancia: dos Perfil a la vez (al borrar la cuenta,
-  // durante la redirección) compartían una GlobalKey global y reventaba.
-  final _claveTourDatosFiscales = GlobalKey();
+  // durante la redirección) compartían una GlobalKey global y reventaba. Una
+  // por cada paso de la guía que termina aquí; así cada tour corto señala
+  // su propio elemento y no todos lo mismo.
+  final _claveTourSincronizacion = GlobalKey();
   final _claveTourGoogle = GlobalKey();
+  final _claveTourDrive = GlobalKey();
+  final _claveTourDatosFiscales = GlobalKey();
 
   final _driveSearchController = TextEditingController();
   List<DriveFolderResult> _driveFolderResults = [];
@@ -97,8 +101,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           BotonAyudaTour(
             tour: Tour.perfil,
             pasos: () => pasosDePerfil(
-              datosFiscales: _claveTourDatosFiscales,
+              sincronizacion: _claveTourSincronizacion,
               google: _claveTourGoogle,
+              drive: _claveTourDrive,
+              datosFiscales: _claveTourDatosFiscales,
             ),
           ),
         ],
@@ -122,7 +128,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           children: [
                             _buildProfileHeaderCard(settings),
                             const SizedBox(height: 12),
-                            const _SyncSection(),
+                            KeyedSubtree(
+                              key: _claveTourSincronizacion,
+                              child: const _SyncSection(),
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'Conexiones',
@@ -159,13 +168,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
 
-    return TourPorEncargo(
-      tour: Tour.perfil,
+    return TourPorEncargo.varios(
+      // Cada paso de la guía que acaba en Perfil pide su propio tour corto:
+      // así el paso 1 señala Google, el 2 la tarjeta de Drive, el 3 el estado
+      // de sincronización y el 4 los datos de facturación, en vez de pintar
+      // los cuatro los mismos pasos del tour completo.
+      tours: {
+        Tour.perfil: () => pasosDePerfil(
+          sincronizacion: _claveTourSincronizacion,
+          google: _claveTourGoogle,
+          drive: _claveTourDrive,
+          datosFiscales: _claveTourDatosFiscales,
+        ),
+        Tour.perfilGoogle: () => pasosDePerfilGoogle(google: _claveTourGoogle),
+        Tour.perfilCarpetas: () => pasosDePerfilCarpetas(drive: _claveTourDrive),
+        Tour.perfilSincronizacion: () => pasosDePerfilSincronizacion(
+          sincronizacion: _claveTourSincronizacion,
+        ),
+        Tour.perfilDatosFacturacion: () => pasosDePerfilDatosFacturacion(
+          datosFiscales: _claveTourDatosFiscales,
+        ),
+      },
       listo: settingsAsync.hasValue,
-      pasos: () => pasosDePerfil(
-        datosFiscales: _claveTourDatosFiscales,
-        google: _claveTourGoogle,
-      ),
       child: pantalla,
     );
   }
@@ -304,6 +328,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ? driveState
               : _driveStateFromConnection(check.status);
           return _serviceStatusCard(
+            clave: _claveTourDrive,
             title: 'Google Drive',
             icon: Icons.add_to_drive_outlined,
             status: check == null

@@ -188,22 +188,63 @@ List<PasoTour> pasosDeGastos({required GlobalKey anadir, GlobalKey? gasto}) => [
     ),
 ];
 
-/// Los pasos del tour de Perfil.
+/// Los pasos del tour completo de Perfil, el que lanza el botón de ayuda.
+///
+/// Repasa de arriba abajo las cuatro áreas con las que juega el usuario en
+/// esta pantalla, en el mismo orden en que aparecen pintadas.
 List<PasoTour> pasosDePerfil({
-  required GlobalKey datosFiscales,
+  required GlobalKey sincronizacion,
   required GlobalKey google,
+  required GlobalKey drive,
+  required GlobalKey datosFiscales,
+}) => [
+  ...pasosDePerfilSincronizacion(sincronizacion: sincronizacion),
+  ...pasosDePerfilGoogle(google: google),
+  ...pasosDePerfilCarpetas(drive: drive),
+  ...pasosDePerfilDatosFacturacion(datosFiscales: datosFiscales),
+];
+
+/// Tour corto del paso 1 de la guía: «Conecta tu cuenta de Google».
+List<PasoTour> pasosDePerfilGoogle({required GlobalKey google}) => [
+  PasoTour(
+    clave: google,
+    texto:
+        'Conecta Google para guardar tus facturas en Drive y tus bolos en '
+        'Calendar. Tócalo para iniciar sesión.',
+  ),
+];
+
+/// Tour corto del paso 2 de la guía: «Crea tus carpetas en Drive».
+List<PasoTour> pasosDePerfilCarpetas({required GlobalKey drive}) => [
+  PasoTour(
+    clave: drive,
+    texto:
+        'Abre Google Drive y crea (o elige) la carpeta MisBolos. Dentro irá '
+        'tu árbol de año, trimestre y mes.',
+  ),
+];
+
+/// Tour corto del paso 3 de la guía: «Espera a que todo se sincronice».
+List<PasoTour> pasosDePerfilSincronizacion({
+  required GlobalKey sincronizacion,
+}) => [
+  PasoTour(
+    clave: sincronizacion,
+    texto:
+        'Aquí ves si tus datos están sincronizados con la nube. Mientras '
+        'baja la primera vez puede tardar un poco.',
+  ),
+];
+
+/// Tour corto del paso 4 de la guía: «Completa tus datos de facturación».
+List<PasoTour> pasosDePerfilDatosFacturacion({
+  required GlobalKey datosFiscales,
 }) => [
   PasoTour(
     clave: datosFiscales,
     texto:
         'Rellena tu nombre, NIF y dirección. Son obligatorios para tus '
         'facturas.',
-  ),
-  PasoTour(
-    clave: google,
-    texto:
-        'Conecta Google para guardar tus facturas en Drive y tus bolos en '
-        'Calendar.',
   ),
 ];
 
