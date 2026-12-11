@@ -68,5 +68,11 @@ AppSettings mergeDownloadedSettings(AppSettings local, AppSettings cloud) {
     securityPinCode: local.securityPinCode,
     securityBiometricEnabled: local.securityBiometricEnabled,
     securityLockDelaySeconds: local.securityLockDelaySeconds,
+    // El pie de factura se sube solo cuando tiene texto. Si la nube trae
+    // nulo o vacío, conservamos el valor local para no perder lo que el
+    // usuario escribió antes de que otro dispositivo publicara cambios.
+    invoiceFooter: ((cloud.invoiceFooter ?? '').trim().isEmpty)
+        ? local.invoiceFooter
+        : cloud.invoiceFooter,
   );
 }

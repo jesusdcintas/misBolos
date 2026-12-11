@@ -602,6 +602,10 @@ class SupabaseService {
           ?.toUtc()
           .toIso8601String(),
       'verifactu_enabled': settings.verifactuEnabled,
+      // Solo subimos el pie si tiene texto: evita escribir nulos que pisen el
+      // valor de otro dispositivo que aún no lo haya borrado.
+      if ((settings.invoiceFooter ?? '').trim().isNotEmpty)
+        'invoice_footer': settings.invoiceFooter,
       if (logoUrl != null) 'logo_url': logoUrl,
     };
 
@@ -628,6 +632,7 @@ class SupabaseService {
       settings.invoiceReminderFrequency,
       settings.invoiceLastReminderSentAt?.toUtc().toIso8601String() ?? '',
       settings.verifactuEnabled.toString(),
+      (settings.invoiceFooter ?? '').trim(),
       logoSignature,
     ].join('|');
   }
@@ -694,6 +699,7 @@ class SupabaseService {
               )
             : null,
         verifactuEnabled: data['verifactu_enabled'] as bool? ?? false,
+        invoiceFooter: data['invoice_footer'] as String?,
         logoPath: localLogoPath,
       );
       debugPrint('[Supabase] Downloaded settings');

@@ -6,8 +6,13 @@ import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 
 import '../../core/config/fiscal.dart';
+import '../../core/services/estado_tutorial.dart';
 import '../../widgets/fiscal/retencion_irpf_info.dart';
+import '../../providers/tutorial_provider.dart';
 import '../../widgets/invoices/proxima_factura.dart';
+import '../../widgets/tutorial/boton_ayuda_tour.dart';
+import '../../widgets/tutorial/lanzador_tour.dart';
+import '../../widgets/tutorial/tour.dart';
 import '../../models/app_settings.dart';
 import '../../models/gig.dart';
 import '../../models/pdf_theme.dart';
@@ -16,7 +21,6 @@ import '../../providers/invoice_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/supabase_service.dart';
 import '../settings/duplicate_clients_screen.dart';
-import '../settings/import_screen.dart';
 import '../../core/services/hapticos.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -27,6 +31,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  // Clave del tour por instancia, no global compartida.
+  final _claveTourRetencion = GlobalKey();
+
   double _ivaDefault = 0.21;
   double _irpfDefault = 0.15;
   double _logoSize = 180;
@@ -44,7 +51,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _securityBiometricEnabled = false;
   bool _verifactuEnabled = false;
   int _lockDelaySeconds = 5;
+  final _invoiceFooterController = TextEditingController();
   bool _loaded = false;
+
+  @override
+  void dispose() {
+    _invoiceFooterController.dispose();
+    super.dispose();
+  }
 
   void _loadSettings(AppSettings s) {
     if (_loaded) return;
@@ -65,14 +79,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _securityBiometricEnabled = s.securityBiometricEnabled;
     _verifactuEnabled = s.verifactuEnabled;
     _lockDelaySeconds = _normalizeLockDelay(s.securityLockDelaySeconds);
+    _invoiceFooterController.text = s.invoiceFooter ?? '';
   }
 
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+    final pantalla = Scaffold(
+      appBar: AppBar(
+        title: const Text('Ajustes'),
+        actions: [
+          BotonAyudaTour(
+            tour: Tour.ajustes,
+            pasos: () => pasosDeAjustes(retencion: _claveTourRetencion),
+          ),
+        ],
+      ),
       body: settingsAsync.when(
         data: (settings) {
           _loadSettings(settings);
@@ -122,6 +145,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                         const SizedBox(height: 12),
                         _buildAdvancedCard(),
+                        const SizedBox(height: 12),
+                        _buildTutorialCard(),
                         const SizedBox(height: 18),
                         Card(
                           child: Padding(
@@ -143,6 +168,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
+    );
+
+    return TourPorEncargo(
+      tour: Tour.ajustes,
+      listo: settingsAsync.hasValue,
+      pasos: () => pasosDeAjustes(retencion: _claveTourRetencion),
+      child: pantalla,
     );
   }
 
@@ -178,6 +210,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return const [0, 5, 15, 30].contains(seconds) ? seconds : 5;
   }
 
+  Widget _buildTutorialCard() {
+    return _sectionCard(
+      'Tutorial',
+      Icons.school_outlined,
+      Column(
+        children: [
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.replay),
+            title: const Text('Repetir el tutorial'),
+            subtitle: const Text(
+              'Vuelve la guía de inicio y los tours de cada pantalla. Te '
+              'llevamos a Inicio para empezar.',
+            ),
+            onTap: _repetirTutorial,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNumeracionCard() {
     return _sectionCard(
       'Numeración de facturas',
@@ -194,6 +248,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _repetirTutorial() async {
+    Hapticos.toque();
+    await ref.read(tutorialProvider.notifier).repetirTutorial();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('La guía vuelve a empezar'), persist: false),
+    );
+    // La guía vive en Inicio: no tiene sentido dejar al usuario en Ajustes
+    // buscándola.
+    context.go('/');
   }
 
   Widget _buildAppearanceCard() {
@@ -462,6 +528,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
               final irpfValido = RetencionIrpf.esValida(_irpfDefault);
               final irpf = Column(
+                key: _claveTourRetencion,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -620,6 +687,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           _buildThemePreview(),
+          const SizedBox(height: 16),
+          Text(
+            'Pie de factura',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Si escribes aquí, se añade centrado y en cursiva al final de '
+            'todas las facturas. Si lo dejas vacío, no se imprime nada.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _invoiceFooterController,
+            minLines: 2,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              hintText:
+                  'Ej.: Factura acogida al régimen especial del criterio de caja.',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -647,9 +736,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
             title: const Text('Importar Excel o CSV'),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ImportScreen())),
+            onTap: () => context.push('/import'),
           ),
           ListTile(
             leading: const Icon(Icons.download_outlined),
@@ -792,11 +879,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _saveComplex() async {
     final current = await ref.read(settingsProvider.future);
+    final footer = _invoiceFooterController.text.trim();
     final settings = current.copyWith(
       ivaDefault: _ivaDefault,
       irpfDefault: _irpfDefault,
       logoSize: _logoSize,
       pdfTheme: _pdfTheme,
+      invoiceFooter: footer.isEmpty ? null : footer,
+      clearInvoiceFooter: footer.isEmpty,
     );
     await ref.read(settingsProvider.notifier).save(settings);
     if (SupabaseService.instance.isAuthenticated) {

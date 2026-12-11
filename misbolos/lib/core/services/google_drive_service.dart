@@ -397,6 +397,35 @@ class GoogleDriveService {
         .toList();
   }
 
+  /// Busca una carpeta MisBolos ya creada en Drive y la adopta como raíz.
+  ///
+  /// La usa la guía del tutorial: en un dispositivo donde todavía no se ha
+  /// elegido carpeta de trabajo pero la cuenta Google ya tiene una MisBolos
+  /// (creada en otro dispositivo), el paso «Crea tus carpetas» quedaría
+  /// pendiente para siempre porque `driveRootFolderId` no está en los ajustes
+  /// locales y el merge de nube no lo baja. Esta búsqueda la trae sin forzar
+  /// la creación de nada.
+  ///
+  /// Devuelve la carpeta adoptada o null si no hay ninguna con nombre exacto.
+  /// Si hay varias (p. ej. alguien creó dos manualmente), se queda con la
+  /// primera, que es la más antigua por orden alfabético de id.
+  Future<DriveFolderResult?> adoptarRaizExistente({
+    String nombre = 'MisBolos',
+  }) async {
+    final candidatas = await searchFoldersByName(nombre);
+    final destino = nombre.trim().toLowerCase();
+    DriveFolderResult? elegida;
+    for (final carpeta in candidatas) {
+      if (carpeta.name.trim().toLowerCase() == destino) {
+        elegida = carpeta;
+        break;
+      }
+    }
+    if (elegida == null) return null;
+    await selectRootFolder(elegida);
+    return elegida;
+  }
+
   Future<void> selectRootFolder(DriveFolderResult folder) async {
     _clearFolderCache();
     final settings = await _settingsRepository.get();

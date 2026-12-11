@@ -68,9 +68,11 @@ class PdfService {
         (invoice.fiscalHash?.trim().isNotEmpty ?? false);
     final titleText = isRectifying ? 'FACTURA RECTIFICATIVA' : 'FACTURA';
     final dateFormat = DateFormat('dd/MM/yyyy');
+    final footerText = (settings.invoiceFooter ?? '').trim();
     final pagePlans = _buildInvoicePagePlans(
       invoice: invoice,
       hasFiscalData: hasFiscalData,
+      footerText: footerText,
     );
 
     pw.ImageProvider? logoImage;
@@ -610,6 +612,20 @@ class PdfService {
               ),
             ),
           ],
+          if ((settings.invoiceFooter ?? '').trim().isNotEmpty) ...[
+            pw.SizedBox(height: 10),
+            pw.Center(
+              child: pw.Text(
+                settings.invoiceFooter!.trim(),
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  fontSize: 8,
+                  fontStyle: pw.FontStyle.italic,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ),
+          ],
         ],
         pw.SizedBox(height: 8),
         pw.Divider(color: PdfColors.grey400, thickness: 0.5),
@@ -636,6 +652,7 @@ class PdfService {
   static List<_InvoicePagePlan> _buildInvoicePagePlans({
     required Invoice invoice,
     required bool hasFiscalData,
+    String footerText = '',
   }) {
     final items = invoice.items;
     if (items.isEmpty) {
@@ -643,6 +660,12 @@ class PdfService {
         _InvoicePagePlan(pageNumber: 1, totalPages: 1, items: const []),
       ];
     }
+
+    // El pie va al final de la última página. Si tiene texto, reservamos
+    // algo de alto por línea para no partir una factura corta por su culpa.
+    final double footerHeight = footerText.isEmpty
+        ? 0
+        : 16 + (footerText.split('\n').length * 11.0);
 
     final plans = <_InvoicePagePlan>[];
     int index = 0;
@@ -652,7 +675,7 @@ class PdfService {
       final pageItems = <InvoiceLineItem>[];
       double usedHeight = pageNumber == 1 ? 170.0 : 70.0;
       const maxContentHeight = 720.0;
-      const extraHeight = 70.0;
+      final double extraHeight = 70.0 + footerHeight;
 
       while (index < items.length) {
         final item = items[index];

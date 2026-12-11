@@ -8,9 +8,12 @@ import '../../providers/settings_provider.dart';
 import '../../services/ai_attachment_service.dart';
 import '../../services/document_text_extractor.dart';
 import '../../services/expense_pdf_parser.dart';
+import '../../core/services/estado_tutorial.dart';
 import '../../core/theme/app_theme_colors.dart';
 import '../../core/services/hapticos.dart';
 import '../../core/utils/confirmar_descartar.dart';
+import '../../widgets/tutorial/lanzador_tour.dart';
+import '../../widgets/tutorial/tour.dart';
 
 class ExpenseFormScreen extends ConsumerStatefulWidget {
   final int? expenseId;
@@ -23,6 +26,8 @@ class ExpenseFormScreen extends ConsumerStatefulWidget {
 
 class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   final _formKey = GlobalKey<FormState>();
+  // Clave por instancia: el tour del paso 12 señala este botón.
+  final _claveTourSubirPdf = GlobalKey();
   final _conceptoController = TextEditingController();
   final _proveedorController = TextEditingController();
   final _totalController = TextEditingController();
@@ -314,7 +319,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final dateFmt = DateFormat('d MMMM yyyy', 'es_ES');
     final isEditing = widget.expenseId != null;
 
-    return FormularioConCambios(
+    final pantalla = FormularioConCambios(
       hayCambios: _hayCambios,
       child: Scaffold(
       appBar: AppBar(
@@ -457,10 +462,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 }),
               ),
             const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: _pickDocument,
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text('Seleccionar PDF'),
+            KeyedSubtree(
+              key: _claveTourSubirPdf,
+              child: OutlinedButton.icon(
+                onPressed: _pickDocument,
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('Seleccionar PDF'),
+              ),
             ),
             if (_pdfSinTexto) ...[
               const SizedBox(height: 8),
@@ -501,6 +509,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         ),
       ),
     ),
+    );
+
+    if (isEditing) return pantalla;
+    return TourPorEncargo(
+      tour: Tour.nuevoGasto,
+      pasos: () => pasosDeNuevoGasto(subirPdf: _claveTourSubirPdf),
+      child: pantalla,
     );
   }
 }

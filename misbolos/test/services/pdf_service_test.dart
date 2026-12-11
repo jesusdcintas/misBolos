@@ -8,6 +8,29 @@ import 'package:misbolos/models/invoice.dart';
 import 'package:misbolos/services/pdf_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+/// Busca [needle] en cualquier stream del PDF, descomprimiendo los que vienen
+/// con FlateDecode. Así los tests pueden comprobar un texto renderizado sin
+/// depender del empaquetado binario.
+bool _pdfContainsText(List<int> pdfBytes, String needle) {
+  final raw = latin1.decode(pdfBytes, allowInvalid: true);
+  if (raw.contains(needle)) return true;
+  final streamRegex = RegExp(
+    r'stream\r?\n(.*?)\r?\nendstream',
+    dotAll: true,
+  );
+  for (final match in streamRegex.allMatches(raw)) {
+    final streamBytes = latin1.encode(match.group(1)!);
+    try {
+      final decoded = ZLibCodec().decode(streamBytes);
+      final decodedText = latin1.decode(decoded, allowInvalid: true);
+      if (decodedText.contains(needle)) return true;
+    } catch (_) {
+      // Stream sin comprimir o cabecera inesperada; seguimos.
+    }
+  }
+  return false;
+}
+
 class _FakePathProviderPlatform extends PathProviderPlatform {
   @override
   Future<String?> getApplicationDocumentsPath() async {
@@ -148,5 +171,110 @@ void main() {
 
     final pageCount = int.parse(pageCountMatches.first.group(1)!);
     expect(pageCount, lessThanOrEqualTo(2));
+  });
+
+  test('sin pie de factura configurado, el PDF no incluye ese texto', () async {
+    final service = PdfService();
+    final client = Client(
+      nombre: 'Cliente de prueba',
+      cifNif: 'B12345678',
+      direccion: 'Calle Prueba 123',
+      ciudad: 'Madrid',
+      provincia: 'Madrid',
+      codigoPostal: '28001',
+      email: 'cliente@ejemplo.com',
+      telefono: '600000000',
+    );
+    // Sin invoiceFooter: el constructor por defecto lo deja en null.
+    final settings = AppSettings(
+      emisorNombre: 'Mis Bolos SL',
+      emisorNIF: 'B98765432',
+      pdfTheme: 'clasico',
+    );
+    final invoice = Invoice(
+      numero: 77,
+      fecha: DateTime(2026, 12, 11),
+      clientId: 'client-1',
+      gigId: 'gig-1',
+      items: [
+        InvoiceLineItem(
+          cantidad: 1,
+          descripcion: 'Servicio musical',
+          precioUnitario: 200.0,
+        ),
+      ],
+      subtotal: 200.0,
+      ivaRate: 0.21,
+      ivaAmount: 42.0,
+      irpfRate: 0.0,
+      total: 242.0,
+    );
+
+    final file = await service.generateInvoicePdf(
+      invoice: invoice,
+      client: client,
+      settings: settings,
+    );
+    final bytes = await file.readAsBytes();
+
+    expect(
+      _pdfContainsText(bytes, 'REGIMEN_PIE_TEST'),
+      isFalse,
+      reason: 'No debería aparecer un texto que nadie ha configurado.',
+    );
+  });
+
+  test('con pie de factura, el texto aparece en el PDF generado', () async {
+    final service = PdfService();
+    final client = Client(
+      nombre: 'Cliente de prueba',
+      cifNif: 'B12345678',
+      direccion: 'Calle Prueba 123',
+      ciudad: 'Madrid',
+      provincia: 'Madrid',
+      codigoPostal: '28001',
+      email: 'cliente@ejemplo.com',
+      telefono: '600000000',
+    );
+    // Texto ASCII a propósito: así el test no depende de cómo codifique el
+    // paquete pdf los caracteres acentuados dentro del stream.
+    const footer = 'REGIMEN_PIE_TEST acogida al criterio de caja';
+    final settings = AppSettings(
+      emisorNombre: 'Mis Bolos SL',
+      emisorNIF: 'B98765432',
+      pdfTheme: 'clasico',
+      invoiceFooter: footer,
+    );
+    final invoice = Invoice(
+      numero: 78,
+      fecha: DateTime(2026, 12, 11),
+      clientId: 'client-1',
+      gigId: 'gig-1',
+      items: [
+        InvoiceLineItem(
+          cantidad: 1,
+          descripcion: 'Servicio musical',
+          precioUnitario: 200.0,
+        ),
+      ],
+      subtotal: 200.0,
+      ivaRate: 0.21,
+      ivaAmount: 42.0,
+      irpfRate: 0.0,
+      total: 242.0,
+    );
+
+    final file = await service.generateInvoicePdf(
+      invoice: invoice,
+      client: client,
+      settings: settings,
+    );
+    final bytes = await file.readAsBytes();
+
+    expect(
+      _pdfContainsText(bytes, 'REGIMEN_PIE_TEST'),
+      isTrue,
+      reason: 'El pie de factura configurado debe aparecer en el PDF.',
+    );
   });
 }

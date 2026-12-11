@@ -20,7 +20,11 @@ import '../../providers/sync_provider.dart';
 import '../../services/google_auth_service.dart';
 import '../../services/platform_auth_service.dart';
 import '../../services/supabase_service.dart';
+import '../../core/services/estado_tutorial.dart';
 import '../../core/theme/app_theme_colors.dart';
+import '../../widgets/tutorial/boton_ayuda_tour.dart';
+import '../../widgets/tutorial/lanzador_tour.dart';
+import '../../widgets/tutorial/tour.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -30,6 +34,15 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  // Claves del tour por instancia: dos Perfil a la vez (al borrar la cuenta,
+  // durante la redirección) compartían una GlobalKey global y reventaba. Una
+  // por cada paso de la guía que termina aquí; así cada tour corto señala
+  // su propio elemento y no todos lo mismo.
+  final _claveTourSincronizacion = GlobalKey();
+  final _claveTourGoogle = GlobalKey();
+  final _claveTourDrive = GlobalKey();
+  final _claveTourDatosFiscales = GlobalKey();
+
   final _driveSearchController = TextEditingController();
   List<DriveFolderResult> _driveFolderResults = [];
   bool _driveBusy = false;
@@ -80,9 +93,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         kBottomNavigationBarHeight +
         24;
 
-    return Scaffold(
+    final pantalla = Scaffold(
       resizeToAvoidBottomInset: true,
-      appBar: AppBar(title: const Text('Perfil')),
+      appBar: AppBar(
+        title: const Text('Perfil'),
+        actions: [
+          BotonAyudaTour(
+            tour: Tour.perfil,
+            pasos: () => pasosDePerfil(
+              sincronizacion: _claveTourSincronizacion,
+              google: _claveTourGoogle,
+              drive: _claveTourDrive,
+              datosFiscales: _claveTourDatosFiscales,
+            ),
+          ),
+        ],
+      ),
       body: settingsAsync.when(
         data: (settings) {
           return SafeArea(
@@ -102,7 +128,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           children: [
                             _buildProfileHeaderCard(settings),
                             const SizedBox(height: 12),
-                            const _SyncSection(),
+                            KeyedSubtree(
+                              key: _claveTourSincronizacion,
+                              child: const _SyncSection(),
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'Conexiones',
@@ -121,6 +150,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             _BillingFormCard(
                               settings: settings,
                               onSaved: _saveBilling,
+                              tituloKey: _claveTourDatosFiscales,
                             ),
                             const SizedBox(height: 32),
                           ],
@@ -136,6 +166,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
       ),
+    );
+
+    return TourPorEncargo.varios(
+      // Cada paso de la guía que acaba en Perfil pide su propio tour corto:
+      // así el paso 1 señala Google, el 2 la tarjeta de Drive, el 3 el estado
+      // de sincronización y el 4 los datos de facturación, en vez de pintar
+      // los cuatro los mismos pasos del tour completo.
+      tours: {
+        Tour.perfil: () => pasosDePerfil(
+          sincronizacion: _claveTourSincronizacion,
+          google: _claveTourGoogle,
+          drive: _claveTourDrive,
+          datosFiscales: _claveTourDatosFiscales,
+        ),
+        Tour.perfilGoogle: () => pasosDePerfilGoogle(google: _claveTourGoogle),
+        Tour.perfilCarpetas: () => pasosDePerfilCarpetas(drive: _claveTourDrive),
+        Tour.perfilSincronizacion: () => pasosDePerfilSincronizacion(
+          sincronizacion: _claveTourSincronizacion,
+        ),
+        Tour.perfilDatosFacturacion: () => pasosDePerfilDatosFacturacion(
+          datosFiscales: _claveTourDatosFiscales,
+        ),
+      },
+      listo: settingsAsync.hasValue,
+      child: pantalla,
     );
   }
 
@@ -253,6 +308,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     final cards = [
       _serviceStatusCard(
+        clave: _claveTourGoogle,
         title: 'Cuenta Google',
         icon: Icons.account_circle_outlined,
         status: googleAuth.isSignedIn ? 'Conectada' : 'No conectada',
@@ -272,6 +328,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ? driveState
               : _driveStateFromConnection(check.status);
           return _serviceStatusCard(
+            clave: _claveTourDrive,
             title: 'Google Drive',
             icon: Icons.add_to_drive_outlined,
             status: check == null
@@ -341,6 +398,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _serviceStatusCard({
+    Key? clave,
     required String title,
     required IconData icon,
     required String status,
@@ -368,6 +426,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
       child: Card(
+        key: clave,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -2164,7 +2223,17 @@ class _BillingFormCard extends StatefulWidget {
   final AppSettings settings;
   final Future<void> Function(_BillingFormData data) onSaved;
 
-  const _BillingFormCard({required this.settings, required this.onSaved});
+  /// La clave que señala el título del panel para el tour. Va pegada al
+  /// texto «Datos de facturación» y no al Card entero: con un objetivo
+  /// pequeño, el bocadillo del tour cabe arriba y el botón de guardar
+  /// queda fuera del foco.
+  final Key? tituloKey;
+
+  const _BillingFormCard({
+    required this.settings,
+    required this.onSaved,
+    this.tituloKey,
+  });
 
   @override
   State<_BillingFormCard> createState() => _BillingFormCardState();
@@ -2285,6 +2354,7 @@ class _BillingFormCardState extends State<_BillingFormCard> {
           children: [
             Text(
               'Datos de facturación',
+              key: widget.tituloKey,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),

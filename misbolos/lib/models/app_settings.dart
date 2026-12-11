@@ -35,6 +35,7 @@ class AppSettings {
   final String securityPinCode;
   final bool securityBiometricEnabled;
   final int securityLockDelaySeconds;
+  final String? invoiceFooter;
 
   AppSettings({
     this.logoPath = '',
@@ -73,6 +74,7 @@ class AppSettings {
     this.securityPinCode = '',
     this.securityBiometricEnabled = false,
     this.securityLockDelaySeconds = 5,
+    this.invoiceFooter,
   });
 
   AppSettings copyWith({
@@ -112,6 +114,8 @@ class AppSettings {
     String? securityPinCode,
     bool? securityBiometricEnabled,
     int? securityLockDelaySeconds,
+    String? invoiceFooter,
+    bool clearInvoiceFooter = false,
     bool clearDriveRootFolder = false,
     bool clearDriveAccount = false,
     bool clearLastDriveBackupAt = false,
@@ -176,6 +180,9 @@ class AppSettings {
           securityBiometricEnabled ?? this.securityBiometricEnabled,
       securityLockDelaySeconds:
           securityLockDelaySeconds ?? this.securityLockDelaySeconds,
+      invoiceFooter: clearInvoiceFooter
+          ? null
+          : invoiceFooter ?? this.invoiceFooter,
     );
   }
 
@@ -220,6 +227,7 @@ class AppSettings {
       'security_pin_code': securityPinCode,
       'security_biometric_enabled': securityBiometricEnabled ? 1 : 0,
       'security_lock_delay_seconds': securityLockDelaySeconds,
+      'invoice_footer': invoiceFooter,
     };
   }
 
@@ -277,6 +285,7 @@ class AppSettings {
       securityBiometricEnabled:
           (map['security_biometric_enabled'] as int? ?? 0) == 1,
       securityLockDelaySeconds: map['security_lock_delay_seconds'] as int? ?? 5,
+      invoiceFooter: map['invoice_footer'] as String?,
     );
   }
 
