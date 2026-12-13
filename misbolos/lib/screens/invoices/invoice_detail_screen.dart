@@ -435,7 +435,7 @@ class _InvoiceDetailContent extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppStrings.facturarA,
+                            AppStrings.clienteHeader,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: context.colors.accentSoft,
@@ -529,8 +529,8 @@ class _InvoiceDetailContent extends ConsumerWidget {
                       children: [
                         _tableHeader(context, AppStrings.cantidad),
                         _tableHeader(context, AppStrings.descripcion),
-                        _tableHeader(context, AppStrings.precioUnidad),
-                        _tableHeader(context, AppStrings.totalLinea),
+                        _tableHeader(context, AppStrings.precioUnitario),
+                        _tableHeader(context, AppStrings.importe),
                       ],
                     ),
                     for (final item in invoice.items)
@@ -563,12 +563,12 @@ class _InvoiceDetailContent extends ConsumerWidget {
                         style: const TextStyle(fontSize: 13),
                       ),
                       Text(
-                        'IVA (${(invoice.ivaRate * 100).toStringAsFixed(0)}%): ${CurrencyFormatter.format(invoice.ivaAmount)}',
+                        'IVA (${(invoice.ivaRate * 100).toStringAsFixed(0)} %): ${CurrencyFormatter.format(invoice.ivaAmount)}',
                         style: const TextStyle(fontSize: 13),
                       ),
                       if (invoice.irpfRate > 0)
                         Text(
-                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)}%): -${CurrencyFormatter.format(invoice.irpfAmount)}',
+                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)} %): -${CurrencyFormatter.format(invoice.irpfAmount)}',
                           style: const TextStyle(
                             fontSize: 13,
                             color: AppColors.accentRed,
@@ -596,6 +596,14 @@ class _InvoiceDetailContent extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (invoice.paymentMethod != null &&
+                    invoice.paymentMethod != PaymentMethod.ninguno) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Método de pago: ${invoice.paymentMethod!.publicLabel}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
               ],
             ),
           ),

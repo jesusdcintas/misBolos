@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/fiscal.dart';
 import '../../widgets/fiscal/retencion_irpf_info.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
 import '../../core/services/drive_document_sync_service.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/invoice.dart';
@@ -48,6 +49,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
     _ivaRate,
     _irpfRate,
     _applyIrpf,
+    _paymentMethod,
     // Las líneas se comparan por su contenido.
     _items
         .map((i) => '${i.cantidad}|${i.descripcion}|${i.precioUnitario}')
@@ -72,6 +74,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
   double _ivaRate = 0.21;
   double _irpfRate = 0.0;
   bool _applyIrpf = false;
+  PaymentMethod _paymentMethod = PaymentMethod.ninguno;
   DateTime _fecha = DateTime.now();
 
   DateTime _asDateOnly(DateTime value) =>
@@ -107,6 +110,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
           _ivaRate = invoice.ivaRate;
           _irpfRate = invoice.irpfRate;
           _applyIrpf = invoice.irpfRate > 0;
+          _paymentMethod = invoice.paymentMethod ?? PaymentMethod.ninguno;
           _fecha = invoice.fecha;
           _items = invoice.items
               .map(
@@ -143,6 +147,8 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
               _ivaRate = existingInvoice.ivaRate;
               _irpfRate = existingInvoice.irpfRate;
               _applyIrpf = existingInvoice.irpfRate > 0;
+              _paymentMethod =
+                  existingInvoice.paymentMethod ?? PaymentMethod.ninguno;
               _fecha = existingInvoice.fecha;
               _items = existingInvoice.items
                   .map(
@@ -163,6 +169,8 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
             _ivaRate = existingInvoice.ivaRate;
             _irpfRate = existingInvoice.irpfRate;
             _applyIrpf = existingInvoice.irpfRate > 0;
+            _paymentMethod =
+                existingInvoice.paymentMethod ?? PaymentMethod.ninguno;
             _fecha = existingInvoice.fecha;
             _items = existingInvoice.items
                 .map(
@@ -288,6 +296,12 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                     _buildIvaSelector(),
                     const SizedBox(height: 16),
                     _buildIrpfSection(),
+                    const SizedBox(height: 24),
+
+                    // Método de pago (aparece en el PDF junto al IBAN)
+                    _buildSectionTitle('Método de pago'),
+                    const SizedBox(height: 8),
+                    _buildPaymentMethodSelector(),
                     const SizedBox(height: 24),
 
                     // Resumen de totales
@@ -426,7 +440,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'FACTURAR A',
+              AppStrings.clienteHeader,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: context.colors.accentSoft,
@@ -715,6 +729,51 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
     );
   }
 
+  Widget _buildPaymentMethodSelector() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'En el PDF aparecerá una línea junto al IBAN. «No indicar» no imprime nada.',
+              style: TextStyle(
+                fontSize: 13,
+                color: context.colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final method in [
+                  PaymentMethod.transferencia,
+                  PaymentMethod.efectivo,
+                  PaymentMethod.ninguno,
+                ])
+                  ChoiceChip(
+                    key: ValueKey('payment_method_${method.name}'),
+                    label: Text(method.formLabel),
+                    selected: _paymentMethod == method,
+                    selectedColor: context.colors.accentSoft.withValues(
+                      alpha: 0.2,
+                    ),
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() => _paymentMethod = method);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTotalsCard() {
     return Card(
       color: context.colors.accentSoft.withValues(alpha: 0.05),
@@ -726,13 +785,13 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
             _buildTotalRow('Subtotal', _subtotal),
             const SizedBox(height: 8),
             _buildTotalRow(
-              'IVA (${(_ivaRate * 100).toStringAsFixed(0)}%)',
+              'IVA (${(_ivaRate * 100).toStringAsFixed(0)} %)',
               _ivaAmount,
             ),
             if (_applyIrpf && _irpfRate > 0) ...[
               const SizedBox(height: 8),
               _buildTotalRow(
-                'Retención IRPF (${(_irpfRate * 100).toStringAsFixed(0)}%)',
+                'Retención IRPF (${(_irpfRate * 100).toStringAsFixed(0)} %)',
                 -_irpfAmount,
                 isNegative: true,
               ),
@@ -852,6 +911,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
           irpfRate: irpfRate,
           irpfAmount: irpfAmount,
           total: total,
+          paymentMethod: _paymentMethod,
         );
         await ref.read(invoicesProvider.notifier).updateInvoice(updatedInvoice);
         await _tryAutoSyncInvoiceToDrive(updatedInvoice.id);
@@ -873,6 +933,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
           irpfRate: irpfRate,
           irpfAmount: irpfAmount,
           total: total,
+          paymentMethod: _paymentMethod,
         );
         await ref.read(invoicesProvider.notifier).addAndLinkToGig(invoice);
       }

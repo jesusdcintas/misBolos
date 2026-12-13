@@ -1104,6 +1104,9 @@ class SupabaseService {
         ?.toIso8601String()
         .split('T')
         .first,
+    // Mismo criterio que `franja`: la clave solo viaja si la factura tiene
+    // valor. Ver [invoicePaymentMethodPayload].
+    ...invoicePaymentMethodPayload(i.paymentMethod),
     if (i.deletedAt != null)
       'deleted_at': i.deletedAt!.toUtc().toIso8601String(),
   };
@@ -1195,6 +1198,9 @@ class SupabaseService {
       originalInvoiceDate: m['original_invoice_date'] != null
           ? DateTime.tryParse(m['original_invoice_date'].toString())
           : null,
+      paymentMethod: PaymentMethodExtension.fromDb(
+        m['payment_method']?.toString(),
+      ),
     );
   }
 

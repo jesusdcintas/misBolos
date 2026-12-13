@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
+import '../core/constants/app_strings.dart';
 import '../models/invoice.dart';
 import '../models/client.dart';
 import '../models/app_event.dart';
@@ -30,6 +31,25 @@ class _InvoicePagePlan {
 }
 
 class PdfService {
+  /// Etiqueta del IVA que se imprime en el PDF. Devuelve «IVA (21 %)» para
+  /// el tipo real de la factura (21, 10, 0…). Público para los tests: el
+  /// texto que llega al PDF luego viaja como índices de glifos y no se puede
+  /// buscar en bytes.
+  static String taxLabel(double ivaRate) =>
+      'IVA (${(ivaRate * 100).round()} %)';
+
+  /// Etiqueta de la retención de IRPF que se imprime en el PDF.
+  static String irpfLabel(double irpfRate) =>
+      'Retención IRPF (${(irpfRate * 100).toStringAsFixed(0)} %)';
+
+  /// Texto completo de la línea del método de pago, o `null` si no hay que
+  /// imprimir ninguna. [PaymentMethod.ninguno] y un valor ausente comparten
+  /// significado: no se añade nada al PDF.
+  static String? paymentMethodLine(PaymentMethod? method) {
+    if (method == null || method == PaymentMethod.ninguno) return null;
+    return 'Método de pago: ${method.publicLabel}';
+  }
+
   static const _white = PdfColors.white;
   static const _pageMarginTop = 34.0;
   static const _pageMarginBottom = 28.0;
@@ -227,7 +247,7 @@ class PdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'EMISOR',
+                      AppStrings.emisor,
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -281,7 +301,7 @@ class PdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'FACTURAR A',
+                      AppStrings.clienteHeader,
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -372,21 +392,29 @@ class PdfService {
             ],
           ),
           pw.SizedBox(height: 4),
-          pw.Row(
-            children: [
-              pw.Text(
-                'Información de pago: ',
-                style: const pw.TextStyle(fontSize: 10),
-              ),
-              pw.Text(
-                settings.iban,
-                style: pw.TextStyle(
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.bold,
+          if (settings.iban.trim().isNotEmpty)
+            pw.Row(
+              children: [
+                pw.Text(
+                  '${AppStrings.ibanHeader}: ',
+                  style: const pw.TextStyle(fontSize: 10),
                 ),
-              ),
-            ],
-          ),
+                pw.Text(
+                  settings.iban,
+                  style: pw.TextStyle(
+                    fontSize: 10,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          if (PdfService.paymentMethodLine(invoice.paymentMethod) != null) ...[
+            if (settings.iban.trim().isNotEmpty) pw.SizedBox(height: 2),
+            pw.Text(
+              PdfService.paymentMethodLine(invoice.paymentMethod)!,
+              style: const pw.TextStyle(fontSize: 10),
+            ),
+          ],
           pw.SizedBox(height: 8),
         ],
 
@@ -428,7 +456,7 @@ class PdfService {
                     pw.SizedBox(
                       width: 180,
                       child: pw.Text(
-                        'Impuesto sobre las ventas al ${(invoice.ivaRate * 100).round()}%',
+                        PdfService.taxLabel(invoice.ivaRate),
                         textAlign: pw.TextAlign.right,
                         style: const pw.TextStyle(fontSize: 10),
                       ),
@@ -452,7 +480,7 @@ class PdfService {
                       pw.SizedBox(
                         width: 180,
                         child: pw.Text(
-                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)}%)',
+                          PdfService.irpfLabel(invoice.irpfRate),
                           textAlign: pw.TextAlign.right,
                           style: const pw.TextStyle(fontSize: 10),
                         ),
@@ -736,10 +764,10 @@ class PdfService {
         pw.TableRow(
           decoration: pw.BoxDecoration(color: headerBg),
           children: [
-            _headerCell('Cantidad'),
-            _headerCell('Descripción'),
-            _headerCell('Precio por unidad'),
-            _headerCell('Total de línea'),
+            _headerCell(AppStrings.cantidad),
+            _headerCell(AppStrings.descripcion),
+            _headerCell(AppStrings.precioUnitario),
+            _headerCell(AppStrings.importe),
           ],
         ),
         // Data rows only (no empty rows)
