@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:misbolos/core/constants/app_strings.dart';
 import 'package:misbolos/models/app_settings.dart';
 import 'package:misbolos/models/client.dart';
 import 'package:misbolos/models/invoice.dart';
@@ -415,5 +416,15 @@ void main() {
 
   test('factura antigua sin método de pago (null) genera su PDF', () async {
     await generarPdf(ivaRate: 0.21, irpfRate: 0);
+  });
+
+  // === Etiquetas del PDF (constantes compartidas con el detalle) ===
+
+  test('las constantes del PDF usan los textos pedidos', () {
+    expect(AppStrings.emisor, 'EMISOR');
+    expect(AppStrings.clienteHeader, 'CLIENTE');
+    expect(AppStrings.ibanHeader, 'IBAN');
+    expect(AppStrings.precioUnitario, 'Precio unitario');
+    expect(AppStrings.importe, 'Importe');
   });
 }

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
+import '../core/constants/app_strings.dart';
 import '../models/invoice.dart';
 import '../models/client.dart';
 import '../models/app_event.dart';
@@ -246,7 +247,7 @@ class PdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'EMISOR',
+                      AppStrings.emisor,
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -300,7 +301,7 @@ class PdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'FACTURAR A',
+                      AppStrings.clienteHeader,
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -391,23 +392,24 @@ class PdfService {
             ],
           ),
           pw.SizedBox(height: 4),
-          pw.Row(
-            children: [
-              pw.Text(
-                'Información de pago: ',
-                style: const pw.TextStyle(fontSize: 10),
-              ),
-              pw.Text(
-                settings.iban,
-                style: pw.TextStyle(
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.bold,
+          if (settings.iban.trim().isNotEmpty)
+            pw.Row(
+              children: [
+                pw.Text(
+                  '${AppStrings.ibanHeader}: ',
+                  style: const pw.TextStyle(fontSize: 10),
                 ),
-              ),
-            ],
-          ),
+                pw.Text(
+                  settings.iban,
+                  style: pw.TextStyle(
+                    fontSize: 10,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           if (PdfService.paymentMethodLine(invoice.paymentMethod) != null) ...[
-            pw.SizedBox(height: 2),
+            if (settings.iban.trim().isNotEmpty) pw.SizedBox(height: 2),
             pw.Text(
               PdfService.paymentMethodLine(invoice.paymentMethod)!,
               style: const pw.TextStyle(fontSize: 10),
@@ -762,10 +764,10 @@ class PdfService {
         pw.TableRow(
           decoration: pw.BoxDecoration(color: headerBg),
           children: [
-            _headerCell('Cantidad'),
-            _headerCell('Descripción'),
-            _headerCell('Precio por unidad'),
-            _headerCell('Total de línea'),
+            _headerCell(AppStrings.cantidad),
+            _headerCell(AppStrings.descripcion),
+            _headerCell(AppStrings.precioUnitario),
+            _headerCell(AppStrings.importe),
           ],
         ),
         // Data rows only (no empty rows)

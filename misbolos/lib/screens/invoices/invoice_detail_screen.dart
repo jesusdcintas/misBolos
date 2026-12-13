@@ -435,7 +435,7 @@ class _InvoiceDetailContent extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppStrings.facturarA,
+                            AppStrings.clienteHeader,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: context.colors.accentSoft,
@@ -529,8 +529,8 @@ class _InvoiceDetailContent extends ConsumerWidget {
                       children: [
                         _tableHeader(context, AppStrings.cantidad),
                         _tableHeader(context, AppStrings.descripcion),
-                        _tableHeader(context, AppStrings.precioUnidad),
-                        _tableHeader(context, AppStrings.totalLinea),
+                        _tableHeader(context, AppStrings.precioUnitario),
+                        _tableHeader(context, AppStrings.importe),
                       ],
                     ),
                     for (final item in invoice.items)

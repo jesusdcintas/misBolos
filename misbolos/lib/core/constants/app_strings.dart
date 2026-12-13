@@ -122,11 +122,11 @@ class AppStrings {
 
   // PDF
   static const String emisor = 'EMISOR';
-  static const String facturarA = 'FACTURAR A';
-  static const String informacionPago = 'Información de pago';
+  static const String clienteHeader = 'CLIENTE';
+  static const String ibanHeader = 'IBAN';
   static const String cantidad = 'Cantidad';
   static const String descripcion = 'Descripción';
-  static const String precioUnidad = 'Precio por unidad';
-  static const String totalLinea = 'Total de línea';
+  static const String precioUnitario = 'Precio unitario';
+  static const String importe = 'Importe';
   static const String numeroFactura = 'N.º de factura';
 }
