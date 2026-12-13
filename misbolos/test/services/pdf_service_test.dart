@@ -277,4 +277,143 @@ void main() {
       reason: 'El pie de factura configurado debe aparecer en el PDF.',
     );
   });
+
+  // === Etiquetas del PDF ===
+  //
+  // El texto renderizado por el PDF viaja como índices de glifos TTF, así
+  // que no se puede buscar literalmente en los bytes. Lo que sí se puede
+  // probar directamente es el string que se le pasa al widget pw.Text: por
+  // eso PdfService expone taxLabel, irpfLabel y paymentMethodLine.
+
+  test('etiqueta del IVA: 21 % → «IVA (21 %)»', () {
+    expect(PdfService.taxLabel(0.21), 'IVA (21 %)');
+  });
+
+  test('etiqueta del IVA: 10 % → «IVA (10 %)»', () {
+    expect(PdfService.taxLabel(0.10), 'IVA (10 %)');
+  });
+
+  test('etiqueta del IVA: 0 % → «IVA (0 %)»', () {
+    expect(PdfService.taxLabel(0.0), 'IVA (0 %)');
+  });
+
+  test('etiqueta antigua ya no se usa', () {
+    expect(PdfService.taxLabel(0.21).contains('Impuesto'), isFalse);
+    expect(PdfService.taxLabel(0.21).contains('ventas'), isFalse);
+  });
+
+  test('etiqueta del IRPF al 15 %: «Retención IRPF (15 %)»', () {
+    expect(PdfService.irpfLabel(0.15), 'Retención IRPF (15 %)');
+  });
+
+  // === Línea del método de pago ===
+
+  test('transferencia imprime «Método de pago: Transferencia bancaria»', () {
+    expect(
+      PdfService.paymentMethodLine(PaymentMethod.transferencia),
+      'Método de pago: Transferencia bancaria',
+    );
+  });
+
+  test('efectivo imprime «Método de pago: Efectivo»', () {
+    expect(
+      PdfService.paymentMethodLine(PaymentMethod.efectivo),
+      'Método de pago: Efectivo',
+    );
+  });
+
+  test('«ninguno» no imprime ninguna línea de método de pago', () {
+    expect(PdfService.paymentMethodLine(PaymentMethod.ninguno), isNull);
+  });
+
+  test('factura antigua (null) no imprime ninguna línea de método de pago', () {
+    expect(PdfService.paymentMethodLine(null), isNull);
+  });
+
+  // === El PDF se genera sin reventar con cada combinación ===
+
+  Future<void> generarPdf({
+    required double ivaRate,
+    required double irpfRate,
+    PaymentMethod? paymentMethod,
+    String iban = 'ES12 3456 7890 1234 5678 9012',
+  }) async {
+    final service = PdfService();
+    final client = Client(
+      nombre: 'Cliente de prueba',
+      cifNif: 'B12345678',
+      direccion: 'Calle Prueba 123',
+      ciudad: 'Madrid',
+      provincia: 'Madrid',
+      codigoPostal: '28001',
+    );
+    final settings = AppSettings(
+      emisorNombre: 'Mis Bolos SL',
+      emisorNIF: 'B98765432',
+      pdfTheme: 'clasico',
+      iban: iban,
+    );
+    final invoice = Invoice(
+      numero: 100,
+      fecha: DateTime(2026, 12, 11),
+      clientId: 'client-1',
+      gigId: 'gig-1',
+      items: [
+        InvoiceLineItem(
+          cantidad: 1,
+          descripcion: 'Servicio musical',
+          precioUnitario: 200.0,
+        ),
+      ],
+      subtotal: 200.0,
+      ivaRate: ivaRate,
+      irpfRate: irpfRate,
+      paymentMethod: paymentMethod,
+    );
+    final file = await service.generateInvoicePdf(
+      invoice: invoice,
+      client: client,
+      settings: settings,
+    );
+    expect(await file.exists(), isTrue);
+  }
+
+  test('genera PDF con IVA 21 % y sin retención', () async {
+    await generarPdf(ivaRate: 0.21, irpfRate: 0);
+  });
+
+  test('genera PDF con IVA 10 % y sin retención', () async {
+    await generarPdf(ivaRate: 0.10, irpfRate: 0);
+  });
+
+  test('genera PDF con IVA 0 % y sin retención', () async {
+    await generarPdf(ivaRate: 0.0, irpfRate: 0);
+  });
+
+  test('genera PDF con IVA 21 % y retención 15 %', () async {
+    await generarPdf(ivaRate: 0.21, irpfRate: 0.15);
+  });
+
+  for (final method in [
+    PaymentMethod.transferencia,
+    PaymentMethod.efectivo,
+    PaymentMethod.ninguno,
+  ]) {
+    test('genera PDF con método ${method.name} y con IBAN', () async {
+      await generarPdf(ivaRate: 0.21, irpfRate: 0, paymentMethod: method);
+    });
+
+    test('genera PDF con método ${method.name} y sin IBAN', () async {
+      await generarPdf(
+        ivaRate: 0.21,
+        irpfRate: 0,
+        paymentMethod: method,
+        iban: '',
+      );
+    });
+  }
+
+  test('factura antigua sin método de pago (null) genera su PDF', () async {
+    await generarPdf(ivaRate: 0.21, irpfRate: 0);
+  });
 }

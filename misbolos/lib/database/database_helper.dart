@@ -44,6 +44,7 @@ import 'migrations/v41_clients_soft_delete.dart';
 import 'migrations/v42_gig_franja.dart';
 import 'migrations/v43_invoice_counters.dart';
 import 'migrations/v44_invoice_footer.dart';
+import 'migrations/v45_invoice_payment_method.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -67,7 +68,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 44,
+      version: 45,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -231,6 +232,9 @@ class DatabaseHelper {
     if (version >= 44) {
       await _applyMigration(db, v44InvoiceFooter);
     }
+    if (version >= 45) {
+      await _applyMigration(db, v45InvoicePaymentMethod);
+    }
     await _ensureSoftDeleteColumns(db);
   }
 
@@ -363,6 +367,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 44) {
       await _applyMigration(db, v44InvoiceFooter);
+    }
+    if (oldVersion < 45) {
+      await _applyMigration(db, v45InvoicePaymentMethod);
     }
     await _ensureSoftDeleteColumns(db);
   }

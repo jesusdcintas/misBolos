@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS invoices (
     CHECK (rectification_type IS NULL OR rectification_type IN ('substitution', 'difference')),
   original_invoice_number TEXT,
   original_invoice_date DATE,
+  payment_method TEXT
+    CHECK (payment_method IS NULL OR payment_method IN ('transferencia', 'efectivo', 'ninguno')),
   notas TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

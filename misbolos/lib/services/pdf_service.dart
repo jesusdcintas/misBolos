@@ -30,6 +30,25 @@ class _InvoicePagePlan {
 }
 
 class PdfService {
+  /// Etiqueta del IVA que se imprime en el PDF. Devuelve «IVA (21 %)» para
+  /// el tipo real de la factura (21, 10, 0…). Público para los tests: el
+  /// texto que llega al PDF luego viaja como índices de glifos y no se puede
+  /// buscar en bytes.
+  static String taxLabel(double ivaRate) =>
+      'IVA (${(ivaRate * 100).round()} %)';
+
+  /// Etiqueta de la retención de IRPF que se imprime en el PDF.
+  static String irpfLabel(double irpfRate) =>
+      'Retención IRPF (${(irpfRate * 100).toStringAsFixed(0)} %)';
+
+  /// Texto completo de la línea del método de pago, o `null` si no hay que
+  /// imprimir ninguna. [PaymentMethod.ninguno] y un valor ausente comparten
+  /// significado: no se añade nada al PDF.
+  static String? paymentMethodLine(PaymentMethod? method) {
+    if (method == null || method == PaymentMethod.ninguno) return null;
+    return 'Método de pago: ${method.publicLabel}';
+  }
+
   static const _white = PdfColors.white;
   static const _pageMarginTop = 34.0;
   static const _pageMarginBottom = 28.0;
@@ -387,6 +406,13 @@ class PdfService {
               ),
             ],
           ),
+          if (PdfService.paymentMethodLine(invoice.paymentMethod) != null) ...[
+            pw.SizedBox(height: 2),
+            pw.Text(
+              PdfService.paymentMethodLine(invoice.paymentMethod)!,
+              style: const pw.TextStyle(fontSize: 10),
+            ),
+          ],
           pw.SizedBox(height: 8),
         ],
 
@@ -428,7 +454,7 @@ class PdfService {
                     pw.SizedBox(
                       width: 180,
                       child: pw.Text(
-                        'Impuesto sobre las ventas al ${(invoice.ivaRate * 100).round()}%',
+                        PdfService.taxLabel(invoice.ivaRate),
                         textAlign: pw.TextAlign.right,
                         style: const pw.TextStyle(fontSize: 10),
                       ),
@@ -452,7 +478,7 @@ class PdfService {
                       pw.SizedBox(
                         width: 180,
                         child: pw.Text(
-                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)}%)',
+                          PdfService.irpfLabel(invoice.irpfRate),
                           textAlign: pw.TextAlign.right,
                           style: const pw.TextStyle(fontSize: 10),
                         ),

@@ -5,6 +5,69 @@ enum InvoiceStatus { borrador, enviada, pagada }
 
 enum InvoiceType { normal, rectifying }
 
+/// Método de pago que el emisor pone en el PDF.
+///
+/// Es opcional: una factura antigua sin valor se trata como [ninguno] y en
+/// el PDF no imprime ninguna línea extra. El IBAN se sigue mostrando siempre
+/// que el emisor lo tenga en sus datos, independientemente del método.
+enum PaymentMethod { transferencia, efectivo, ninguno }
+
+/// Trozo del payload de Supabase para `payment_method`.
+///
+/// Mismo criterio que `franja` en bolos: solo se incluye la clave si la
+/// factura tiene valor, para no pisar en la nube lo que haya puesto otro
+/// dispositivo que todavía no conoce la columna.
+Map<String, dynamic> invoicePaymentMethodPayload(PaymentMethod? method) {
+  if (method == null) return const {};
+  return {'payment_method': method.dbValue};
+}
+
+extension PaymentMethodExtension on PaymentMethod {
+  String get dbValue => name;
+
+  /// Lo que aparece en el selector del formulario.
+  String get formLabel {
+    switch (this) {
+      case PaymentMethod.transferencia:
+        return 'Transferencia';
+      case PaymentMethod.efectivo:
+        return 'Efectivo';
+      case PaymentMethod.ninguno:
+        return 'No indicar';
+    }
+  }
+
+  /// Texto completo que aparece en el PDF y en el detalle, sin el prefijo
+  /// «Método de pago: ». [ninguno] devuelve cadena vacía para dejar claro
+  /// que no hay nada que imprimir.
+  String get publicLabel {
+    switch (this) {
+      case PaymentMethod.transferencia:
+        return 'Transferencia bancaria';
+      case PaymentMethod.efectivo:
+        return 'Efectivo';
+      case PaymentMethod.ninguno:
+        return '';
+    }
+  }
+
+  static PaymentMethod? fromDb(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    switch (trimmed) {
+      case 'transferencia':
+        return PaymentMethod.transferencia;
+      case 'efectivo':
+        return PaymentMethod.efectivo;
+      case 'ninguno':
+        return PaymentMethod.ninguno;
+      default:
+        return null;
+    }
+  }
+}
+
 extension InvoiceTypeExtension on InvoiceType {
   String get label {
     switch (this) {
@@ -187,6 +250,7 @@ class Invoice {
   final RectificationType? rectificationType;
   final String? originalInvoiceNumber;
   final DateTime? originalInvoiceDate;
+  final PaymentMethod? paymentMethod;
 
   Invoice({
     String? id,
@@ -221,6 +285,7 @@ class Invoice {
     this.rectificationType,
     this.originalInvoiceNumber,
     this.originalInvoiceDate,
+    this.paymentMethod,
   }) : id = id ?? const Uuid().v4(),
        ivaAmount = ivaAmount ?? (subtotal * ivaRate),
        irpfAmount = irpfAmount ?? (subtotal * irpfRate),
@@ -263,6 +328,8 @@ class Invoice {
     RectificationType? rectificationType,
     String? originalInvoiceNumber,
     DateTime? originalInvoiceDate,
+    PaymentMethod? paymentMethod,
+    bool clearPaymentMethod = false,
     bool clearDriveFile = false,
     bool clearFiscalRecord = false,
   }) {
@@ -310,6 +377,9 @@ class Invoice {
       originalInvoiceNumber:
           originalInvoiceNumber ?? this.originalInvoiceNumber,
       originalInvoiceDate: originalInvoiceDate ?? this.originalInvoiceDate,
+      paymentMethod: clearPaymentMethod
+          ? null
+          : paymentMethod ?? this.paymentMethod,
     );
   }
 
@@ -357,6 +427,7 @@ class Invoice {
       'rectification_type': rectificationType?.dbValue,
       'original_invoice_number': originalInvoiceNumber,
       'original_invoice_date': originalInvoiceDate?.toIso8601String(),
+      'payment_method': paymentMethod?.dbValue,
     };
   }
 
@@ -418,6 +489,9 @@ class Invoice {
       originalInvoiceDate: map['original_invoice_date'] != null
           ? DateTime.tryParse(map['original_invoice_date'] as String)
           : null,
+      paymentMethod: PaymentMethodExtension.fromDb(
+        map['payment_method'] as String?,
+      ),
     );
   }
 }

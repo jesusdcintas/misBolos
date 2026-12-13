@@ -563,12 +563,12 @@ class _InvoiceDetailContent extends ConsumerWidget {
                         style: const TextStyle(fontSize: 13),
                       ),
                       Text(
-                        'IVA (${(invoice.ivaRate * 100).toStringAsFixed(0)}%): ${CurrencyFormatter.format(invoice.ivaAmount)}',
+                        'IVA (${(invoice.ivaRate * 100).toStringAsFixed(0)} %): ${CurrencyFormatter.format(invoice.ivaAmount)}',
                         style: const TextStyle(fontSize: 13),
                       ),
                       if (invoice.irpfRate > 0)
                         Text(
-                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)}%): -${CurrencyFormatter.format(invoice.irpfAmount)}',
+                          'Retención IRPF (${(invoice.irpfRate * 100).toStringAsFixed(0)} %): -${CurrencyFormatter.format(invoice.irpfAmount)}',
                           style: const TextStyle(
                             fontSize: 13,
                             color: AppColors.accentRed,
@@ -596,6 +596,14 @@ class _InvoiceDetailContent extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (invoice.paymentMethod != null &&
+                    invoice.paymentMethod != PaymentMethod.ninguno) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Método de pago: ${invoice.paymentMethod!.publicLabel}',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
               ],
             ),
           ),

@@ -128,6 +128,5 @@ class AppStrings {
   static const String descripcion = 'Descripción';
   static const String precioUnidad = 'Precio por unidad';
   static const String totalLinea = 'Total de línea';
-  static const String impuestoVentas = 'Impuesto sobre las ventas al';
   static const String numeroFactura = 'N.º de factura';
 }
